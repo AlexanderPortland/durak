@@ -42,23 +42,23 @@ mod brown {
 
             debug_assert!(Self::legal_actions(state).contains(action));
 
-            match action {
+            match *action {
                 Action::Attack(attack) => {
                     debug_assert_eq!(state.phase, Phase::Attacking);
                     // Add this attack to the table
-                    new_state.table.push((*attack, None));
-                    new_state.hands[state.active_player].retain(|c| c != attack);
+                    new_state.table.push((attack, None));
+                    new_state.hands[state.active_player].retain(|&c| c != attack);
                     // Give initiative to the defender
                     new_state.active_player = state.defender;
                     new_state.phase = Phase::Defending;
                 }
                 Action::Defend { attack_no, with } => {
                     debug_assert_eq!(state.phase, Phase::Defending);
-                    let (attack, defence) = &mut new_state.table[*attack_no];
+                    let (attack, defence) = &mut new_state.table[attack_no];
                     debug_assert!(with.beats(attack, new_state.trump));
                     // Play this card to defend
-                    *defence = Some(*with);
-                    new_state.hands[state.active_player].retain(|c| c != with);
+                    *defence = Some(with);
+                    new_state.hands[state.active_player].retain(|&c| c != with);
 
                     // If all attacks are defended, return initiative to the last attacker
                     if new_state.table.iter().all(|(_, d)| d.is_some()) {
@@ -69,11 +69,11 @@ mod brown {
                 Action::PassOn(with_new_attack) => {
                     debug_assert_eq!(state.phase, Phase::Defending);
                     // Add the new attack
-                    new_state.table.push((*with_new_attack, None));
-                    new_state.hands[state.active_player].retain(|c| c != with_new_attack);
+                    new_state.table.push((with_new_attack, None));
+                    new_state.hands[state.active_player].retain(|&c| c != with_new_attack);
                     // Increment the defender & add the old defender to the attackers
                     new_state.attackers.push(state.defender);
-                    new_state.defender = (new_state.defender + 1) % new_state.hands.len();
+                    new_state.defender = new_state.get_next_active(state.defender);
                     // Give the new defender initiative
                     new_state.active_player = new_state.defender;
 
@@ -87,15 +87,18 @@ mod brown {
                 }
                 Action::Done => {
                     debug_assert_eq!(state.phase, Phase::Attacking);
-                    if state.active_player == *state.attackers.last().unwrap() {
+                    // If the attacker is before the defender, and there's not only two players
+                    if state.active_player == *state.attackers.last().unwrap()
+                        && state.active_player != state.get_next_active(state.defender)
+                    {
                         // If we're the one directly attacking the defender,
                         // let the player on the other side of the defender tap in.
-                        new_state.active_player = (state.defender + 1) % state.hands.len();
+                        new_state.active_player = state.get_next_active(state.defender);
                     } else {
                         // Otherwise, they're good!
                         debug_assert_eq!(
                             state.active_player,
-                            (state.defender + 1) % state.hands.len()
+                            state.get_next_active(state.defender)
                         );
 
                         // Throw all cards into discards
@@ -109,7 +112,7 @@ mod brown {
                         new_state.draw_up_to_size();
                         new_state.active_player = state.defender;
                         new_state.attackers = vec![state.defender];
-                        new_state.defender = (state.defender + 1) % new_state.hands.len();
+                        new_state.defender = state.get_next_active(state.defender);
                         new_state.phase = Phase::Attacking;
                     }
                 }
@@ -124,9 +127,9 @@ mod brown {
                     );
 
                     new_state.draw_up_to_size();
-                    new_state.active_player = (state.defender + 1) % state.hands.len();
+                    new_state.active_player = state.get_next_active(state.defender);
                     new_state.attackers = vec![new_state.active_player];
-                    new_state.defender = (new_state.active_player + 1) % state.hands.len();
+                    new_state.defender = state.get_next_active(new_state.active_player);
                     new_state.phase = Phase::Attacking;
                 }
             }
