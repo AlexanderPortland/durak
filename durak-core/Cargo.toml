@@ -1,0 +1,8 @@
+[package]
+name = "durak-core"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+rand = { workspace = true }
+serde = { workspace = true }
