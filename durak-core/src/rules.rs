@@ -1,6 +1,9 @@
-use crate::{action::Action, card::Card, state::GameState};
+use std::fmt::Debug;
 
-pub trait Ruleset {
+use crate::{action::Action, card::Card, state::GameState};
+pub use brown::BrownDurakRules;
+
+pub trait Ruleset: Debug {
     /// The legal actions that `state`'s active player can take.
     fn legal_actions(state: &GameState<Self>) -> Vec<Action>;
 
@@ -110,10 +113,12 @@ mod brown {
                         );
 
                         new_state.draw_up_to_size();
-                        new_state.active_player = state.defender;
-                        new_state.attackers = vec![state.defender];
-                        new_state.defender = state.get_next_active(state.defender);
-                        new_state.phase = Phase::Attacking;
+                        if !matches!(new_state.phase, Phase::GameOver { .. }) {
+                            new_state.active_player = state.defender;
+                            new_state.attackers = vec![state.defender];
+                            new_state.defender = state.get_next_active(state.defender);
+                            new_state.phase = Phase::Attacking;
+                        }
                     }
                 }
                 Action::TakeCards => {
@@ -127,10 +132,12 @@ mod brown {
                     );
 
                     new_state.draw_up_to_size();
-                    new_state.active_player = state.get_next_active(state.defender);
-                    new_state.attackers = vec![new_state.active_player];
-                    new_state.defender = state.get_next_active(new_state.active_player);
-                    new_state.phase = Phase::Attacking;
+                    if !matches!(new_state.phase, Phase::GameOver { .. }) {
+                        new_state.active_player = state.get_next_active(state.defender);
+                        new_state.attackers = vec![new_state.active_player];
+                        new_state.defender = state.get_next_active(new_state.active_player);
+                        new_state.phase = Phase::Attacking;
+                    }
                 }
             }
 

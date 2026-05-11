@@ -27,6 +27,7 @@ pub struct GameState<R: Ruleset + ?Sized> {
     _ruleset: PhantomData<R>,
 }
 
+#[derive(Debug)]
 pub struct ObservedState<'s, R: Ruleset + ?Sized> {
     pub my_hand: &'s [Card],
     pub my_player_no: usize,
